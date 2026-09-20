@@ -182,6 +182,38 @@ func TestAcceptable_DetectsBotWalls(t *testing.T) {
 	}
 }
 
+// TestAcceptable_LongPageAboutAWallIsNotAWall — the phrases that give
+// a wall away are also what documentation about walls is made of.
+// MDN's "429 Too Many Requests" and GitHub's rate-limit docs came back
+// whole from L1 and were refused at every layer for containing "too
+// many requests". A wall is short; a long page with the phrase in it
+// is a page about the phrase.
+func TestAcceptable_LongPageAboutAWallIsNotAWall(t *testing.T) {
+	b, _ := New()
+	article := "The HTTP **429 Too Many Requests** client error response status code indicates " +
+		"the client has sent too many requests in a given amount of time. " +
+		strings.Repeat("Rate limiting restrictions are typically based on a client's IP address. ", 40)
+	if len(article) <= maxWallChars {
+		t.Fatalf("test article should be longer than maxWallChars (%d), is %d", maxWallChars, len(article))
+	}
+	if !b.acceptable(Result{Markdown: article}) {
+		t.Error("a long article ABOUT rate limiting should be acceptable, not taken for a rate-limit wall")
+	}
+	// The same words as the whole of a short page are still a wall.
+	wall := "Too many requests. Please slow down and try again in a few minutes. " + strings.Repeat("padding ", 30)
+	if b.acceptable(Result{Markdown: wall}) {
+		t.Error("a short page that says only 'too many requests' should still be refused")
+	}
+	// Just under the line is still sniffed; just over is not.
+	edge := "Access denied. " + strings.Repeat("x", maxWallChars-len("Access denied. "))
+	if b.acceptable(Result{Markdown: edge}) {
+		t.Errorf("a %d-char page with a wall phrase should still be refused", len(edge))
+	}
+	if !b.acceptable(Result{Markdown: edge + "x"}) {
+		t.Errorf("a %d-char page should be past the sniffing", len(edge)+1)
+	}
+}
+
 // TestDefaultTimeouts_TunedForRealSites — locks in the v0.2.1 timing
 // changes against accidental regression. CNN needed >20s for L3;
 // weather.com needed >5s for L1. Future contributors who think

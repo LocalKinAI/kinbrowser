@@ -387,10 +387,23 @@ func (b *Browser) archiveBody(r Result) string {
 // returns 250-400 chars and we'd accept it on length alone. Catching
 // them here forces L2/L3 escalation where a real JS engine can render
 // the actual page.
+//
+// The sniffing stops at maxWallChars. A page that stands in for the
+// real one is short — an apology, a reason, a button: x.com's stub was
+// 222 chars, Google's "unusual traffic" page 351. A long page that
+// contains one of these phrases is a page ABOUT them, and refusing it
+// is worse than a miss: MDN's "429 Too Many Requests" (2,443 chars)
+// and GitHub's REST rate-limit docs (11,981 chars, "Too Many Requests"
+// three times) were fetched whole by L1 in 200 ms, thrown away, pushed
+// through L2 and L3, thrown away twice more, and reported to the agent
+// as "URL likely blocks automation".
 func (b *Browser) acceptable(r Result) bool {
 	md := strings.TrimSpace(r.Markdown)
 	if len(md) < b.minMarkdown {
 		return false
+	}
+	if len(md) > maxWallChars {
+		return true
 	}
 	// Pattern match: well-known stubs from CSR-heavy sites.
 	lower := strings.ToLower(md)
@@ -401,6 +414,12 @@ func (b *Browser) acceptable(r Result) bool {
 	}
 	return true
 }
+
+// maxWallChars — above this much markdown, a stub/wall phrase is taken
+// for subject matter rather than for the page's whole message. Walls
+// seen so far run 200–1,000 chars; the margin is for the ones that
+// quote a long URL back at the visitor.
+const maxWallChars = 2000
 
 // jsRequiredStubs — markdown fragments that signal "this is NOT real
 // content — escalate". Two categories:

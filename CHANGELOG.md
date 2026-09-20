@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed: pages ABOUT walls were refused as walls
+
+```
+$ kinbrowser open https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429
+kinbrowser: all 3 backends returned stub/anti-bot wall ... (URL likely blocks automation)
+```
+
+L1 had fetched the whole article (2,443 chars, 181 ms). `acceptable()`
+matched "too many requests" in it, threw it away, and did the same to
+what L2 and L3 brought back. GitHub's REST rate-limit docs (11,981
+chars) went the same way. The phrases that give a wall away are what
+documentation about walls is made of.
+
+A wall is short — x.com's stub was 222 chars, Google's "unusual traffic"
+351 — so the sniffing now stops at `maxWallChars` (2,000): past that, a
+phrase is subject matter. Short pages are judged as before. What is
+left is the gray zone under the line (a short FAQ answer that says
+"access denied"), which substring rules cannot settle either way.
+
 ## [0.2.1] - 2026-05-20
 
 Three production failures observed in a real KinClaw session
